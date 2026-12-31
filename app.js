@@ -79,6 +79,20 @@ const load = (key, fallback) => {
 };
 const save = (key, value) => localStorage.setItem('sl.' + key, JSON.stringify(value));
 
+const ICONS = {
+  dm: '<path d="M4 5.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9L6 21v-3.500H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13.500h5"/>',
+  feed: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6"/><path d="M16 4.800a3.500 3.500 0 0 1 0 6.400M18.500 14.600c1.800.9 2.800 2.700 3 5.400"/>',
+  Focus: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3"/>',
+  'Daily limits': '<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>',
+  Downtime: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>',
+  Commitment: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+};
+function icon(name) {
+  const holder = document.createElement('template');
+  holder.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+  return holder.content.firstChild;
+}
+
 let settings = { ...DEFAULTS, ...load('settings', {}) };
 let usage = load('usage', {});
 let session = load('session', null);
@@ -244,6 +258,7 @@ function onLaunch(event, app, link) {
   $('launch-title').textContent = `${APPS[app].name} ${link.label.toLowerCase()}`;
   $('intent').value = '';
   $('intent-row').hidden = !settings.askIntent;
+  $('breath').hidden = !settings.pause;
   $('launch-sheet').showModal();
   clearInterval(pauseTimer);
   pauseTimer = setInterval(() => { pending.wait -= 1; updateSheet(); }, 1000);
@@ -282,22 +297,65 @@ function renderLaunchers() {
     const box = el('section', { className: 'app' },
       el('div', { className: 'app-head' }, el('h2', { textContent: info.name }), el('span', { className: 'muted', textContent: note })));
     box.style.setProperty('--app', `var(--${app})`);
+    box.classList.add(app);
+    const tiles = el('div', { className: 'tiles' });
+    box.append(tiles);
     for (const link of info.links) {
       if (settings.dmsOnly && !link.dm) continue;
-      const a = el('a', { className: 'launch', id: link.id, href: link.url, textContent: link.label });
+      const a = el('a', { className: 'launch', id: link.id, href: link.url }, icon(link.dm ? 'dm' : 'feed'), link.label);
+      if (link.dm) a.classList.add('main');
       if (reason) a.setAttribute('aria-disabled', 'true');
       a.addEventListener('click', (event) => onLaunch(event, app, link));
-      box.append(a);
+      tiles.append(a);
     }
     return box;
   }));
 }
 
+function greeting(locked) {
+  if (locked) return 'Rest now';
+  if (session) return 'Make it count';
+  const h = new Date().getHours();
+  return h < 5 ? 'Still up?' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+function skyPhase() {
+  const h = new Date().getHours();
+  return downtimeLeft() || h < 5 || h >= 20 ? 'night' : h < 8 ? 'dawn' : h < 17 ? 'day' : 'dusk';
+}
+
+function renderSky() {
+  const line = $('day-path');
+  const length = line.getTotalLength();
+  const spot = (minute) => line.getPointAtLength((minute / 1440) * length);
+  const now = spot(minuteNow());
+  $('orb').setAttribute('transform', `translate(${now.x} ${now.y})`);
+
+  const w = downtimeWindow();
+  $('night-path').style.display = w ? '' : 'none';
+  $('label-sleep').textContent = $('label-wake').textContent = '';
+  if (!w) return;
+  $('night-path').style.strokeDasharray = w.start < w.end
+    ? `0 ${w.start} ${w.end - w.start} 1440`
+    : `${w.end} ${w.start - w.end} ${1440 - w.start} 0`;
+  for (const [id, minute] of [['label-sleep', w.start], ['label-wake', w.end]]) {
+    const p = spot(minute);
+    const left = p.x < 200;
+    $(id).setAttribute('x', p.x + (left ? 12 : -12));
+    $(id).setAttribute('y', p.y + 10);
+    $(id).setAttribute('text-anchor', left ? 'start' : 'end');
+    $(id).textContent = timeLabel(minute).replace(':00', '');
+  }
+  if (Math.abs(spot(w.start).x - spot(w.end).x) < 110) $('label-sleep').textContent = '';
+}
+
 function renderHome() {
   const locked = downtimeLeft();
   const w = downtimeWindow();
-  $('greeting').textContent = locked ? 'Rest now' : session ? 'Session running' : 'Open with intent';
-  $('status').textContent = locked ? '' : w ? `Downtime starts at ${timeLabel(w.start)}` : 'Downtime is off';
+  $('greeting').textContent = greeting(locked);
+  $('status').textContent = locked ? 'The feeds will still be there tomorrow.'
+    : w ? `${spoken(untilDowntime())} until downtime` : 'Downtime is off';
+  renderSky();
   $('setup-hint').hidden = settings.setupDone;
   $('lock').hidden = !locked;
   if (locked) {
@@ -306,7 +364,7 @@ function renderHome() {
   $('active').hidden = !session;
   if (session) {
     $('active-label').textContent = `${APPS[session.app].name} time ${session.forever ? 'so far' : 'left'}`;
-    $('active-track').hidden = Boolean(session.forever);
+    $('active').style.setProperty('--app', `var(--${session.app})`);
     $('active-intent').textContent = session.intent ? `You came for: ${session.intent}` : '';
   }
   $('picker').hidden = Boolean(session || locked);
@@ -319,7 +377,10 @@ function renderHome() {
 function renderStats() {
   const today = dayKey();
   const apps = Object.keys(APPS);
-  $('today-total').textContent = spoken(apps.reduce((sum, app) => sum + usedOn(today, app), 0));
+  const [ig, tt] = apps.map((app) => usedOn(today, app));
+  $('today-total').textContent = spoken(ig + tt);
+  $('donut').style.setProperty('--split', `${ig + tt ? (ig / (ig + tt)) * 100 : 0}%`);
+  $('donut').classList.toggle('empty', !(ig + tt));
   $('today-split').replaceChildren(...apps.map((app) => {
     const term = el('dt', { className: 'key', textContent: APPS[app].name });
     term.style.setProperty('--app', `var(--${app})`);
@@ -345,6 +406,9 @@ function renderStats() {
     return el('div', { className: 'day' }, el('span', { textContent: `${Math.round(total / MIN)}m` }), col, el('span', { textContent: name }));
   }));
 
+  const used = days.filter((d) => d.total);
+  $('average').textContent = used.length ? `${spoken(used.reduce((sum, d) => sum + d.total, 0) / used.length)} average` : '';
+
   const past = days.filter((d) => d.key !== today && usage[d.key]);
   const saved = past.reduce((sum, d) => sum + Math.max(0, settings.baseline * MIN - d.total), 0);
   $('reclaimed').hidden = !settings.baseline || !past.length;
@@ -354,12 +418,12 @@ function renderStats() {
   const list = log.day === today ? log.list : [];
   $('reasons').replaceChildren(...(list.length
     ? [...list].reverse().map((r) => el('li', {}, r.text, el('br'), el('span', { textContent: `${APPS[r.app].name}, ${new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` })))
-    : [el('li', { className: 'muted', textContent: 'Nothing yet today.' })]));
+    : [el('li', { className: 'muted', textContent: 'Nothing yet today. Your reasons show up here as you open things.' })]));
 }
 
 function buildSettings() {
   $('settings-form').replaceChildren(...GROUPS.map(([title, items]) => el('fieldset', { className: 'panel' },
-    el('legend', { textContent: title }),
+    el('legend', { className: title.toLowerCase().replace(' ', '-') }, icon(ICONS[title] ? title : 'feed'), title),
     ...items.map(([key, type, label, help]) => {
       const input = el('input', type === true
         ? { type: 'checkbox', className: 'switch', checked: settings[key] }
@@ -392,6 +456,7 @@ function renderSettings() {
 
 function render() {
   document.documentElement.classList.toggle('calm', settings.calm);
+  document.documentElement.dataset.phase = skyPhase();
   const view = ['stats', 'settings'].find((v) => location.hash === '#' + v) || 'home';
   for (const name of ['home', 'stats', 'settings']) $('view-' + name).hidden = name !== view;
   document.querySelectorAll('.tabs a').forEach((a) => {
@@ -425,7 +490,7 @@ function tick() {
   if (session) {
     const left = session.end - Date.now();
     $('active-count').textContent = clock(session.forever ? elapsed() : left);
-    $('active-bar').style.transform = `scaleX(${Math.min(1, left / session.total)})`;
+    $('active-ring').style.strokeDashoffset = session.forever ? 0 : 100 * (1 - Math.min(1, left / session.total));
   }
 }
 
