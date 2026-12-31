@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SocialLite Personal</title>
+<meta name="description" content="A calm launcher for Instagram and TikTok messages and following feeds.">
+<meta name="theme-color" content="#10141a">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SocialLite">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <section id="view-home" class="view">
+    <header class="top">
+      <h1 id="greeting">Open with intent</h1>
+      <p id="status" class="muted"></p>
+    </header>
+
+    <a id="setup-hint" class="hint" href="#settings" hidden>Finish setup: add the Safari scripts <span aria-hidden="true">›</span></a>
+
+    <section id="lock" class="panel lock" hidden>
+      <h2>Downtime</h2>
+      <p id="lock-text"></p>
+      <p id="lock-count" class="big"></p>
+    </section>
+
+    <section id="active" class="panel active" hidden>
+      <p id="active-label" class="muted"></p>
+      <p id="active-count" class="big" role="timer"></p>
+      <div class="bar"><span id="active-bar"></span></div>
+      <p id="active-intent" class="muted"></p>
+      <button id="finish" class="btn" type="button">I'm done</button>
+    </section>
+
+    <section id="picker">
+      <h2 class="label" id="length-label">Session length</h2>
+      <div class="seg" role="radiogroup" aria-labelledby="length-label">
+        <label><input type="radio" name="len" value="5"><span>5 min</span></label>
+        <label><input type="radio" name="len" value="10"><span>10 min</span></label>
+        <label><input type="radio" name="len" value="15"><span>15 min</span></label>
+        <label><input type="radio" name="len" value="custom"><span>Custom</span></label>
+      </div>
+      <label id="custom-row" class="row" hidden>
+        <span>Custom minutes</span>
+        <input id="custom-min" type="number" inputmode="numeric" min="1" max="180">
+      </label>
+    </section>
+
+    <section id="launchers"></section>
+  </section>
+
+  <section id="view-stats" class="view" hidden>
+    <header class="top">
+      <h1>Your time</h1>
+      <p class="muted">Counted from opening an app until you tap "I'm done" or the timer ends.</p>
+    </header>
+    <section class="panel">
+      <h2 class="label">Today</h2>
+      <p id="today-total" class="big"></p>
+      <dl id="today-split" class="split"></dl>
+    </section>
+    <section class="panel">
+      <h2 class="label">Last 7 days</h2>
+      <div id="week" class="week"></div>
+      <p id="reclaimed" class="muted"></p>
+    </section>
+    <section class="panel">
+      <h2 class="label">Why you opened them today</h2>
+      <ul id="reasons" class="reasons"></ul>
+    </section>
+  </section>
+
+  <section id="view-settings" class="view" hidden>
+    <header class="top">
+      <h1>Settings</h1>
+      <p class="muted">Script settings reach Safari the next time you open an app from here.</p>
+    </header>
+    <div id="strict-note" class="panel" hidden>
+      <p>Strict mode is on, so settings are locked.</p>
+      <button id="unlock" class="btn" type="button">Turn off strict mode</button>
+    </div>
+    <form id="settings-form"></form>
+    <section class="panel">
+      <h2 class="label">Safari scripts</h2>
+      <p class="muted">Install the free Userscripts app first, then open each script in Safari and tap the extension to install it.</p>
+      <a class="btn" data-script="instagram-clean.user.js" href="instagram-clean.user.js">Instagram script</a>
+      <a class="btn" data-script="tiktok-clean.user.js" href="tiktok-clean.user.js">TikTok script</a>
+      <button id="setup-done" class="btn quiet" type="button">Both are installed</button>
+    </section>
+    <button id="reset" class="btn danger" type="button">Erase settings and history</button>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Sections">
+  <a href="#home">Home</a>
+  <a href="#stats">Stats</a>
+  <a href="#settings">Settings</a>
+</nav>
+
+<dialog id="launch-sheet" aria-labelledby="launch-title">
+  <h2 id="launch-title"></h2>
+  <label id="intent-row" class="field">
+    <span>What are you opening it for?</span>
+    <input id="intent" type="text" maxlength="80" autocomplete="off" placeholder="Reply to a friend">
+  </label>
+  <p id="pause-text" class="muted" aria-live="polite"></p>
+  <a id="launch-go" class="btn primary" href="#home">Open</a>
+  <button class="btn quiet" type="button" data-close>Not now</button>
+</dialog>
+
+<dialog id="done-sheet" aria-labelledby="done-title">
+  <h2 id="done-title">Time's up</h2>
+  <p id="done-text"></p>
+  <button class="btn primary" type="button" data-close>Put it down</button>
+</dialog>
+
+<dialog id="unlock-sheet" aria-labelledby="unlock-title">
+  <h2 id="unlock-title">Turn off strict mode</h2>
+  <p>Wait out the minute and type this sentence exactly:</p>
+  <p id="passage" class="passage"></p>
+  <label class="field">
+    <span>Your copy</span>
+    <textarea id="passage-input" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+  </label>
+  <button id="unlock-go" class="btn primary" type="button" disabled></button>
+  <button class="btn quiet" type="button" data-close>Keep it on</button>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
