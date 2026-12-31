@@ -90,6 +90,8 @@ On Instagram, search lives on the Explore page on phones. That tab stays so you 
 
 ## Updating
 
-Pushing to `main` updates the launcher. Scripts do not update themselves: delete the old one from the Userscripts folder and install it again.
+The live site is served from the `gh-pages` branch, which holds the same files as `main`. To serve it from `main` instead, open the repository on GitHub, go to **Settings > Pages**, set the branch to `main` and the folder to `/ (root)`, and save. After that, pushing to `main` updates the launcher. Until then, push changes to `gh-pages` too.
+
+Scripts do not update themselves: delete the old one from the Userscripts folder and install it again.
 
 This is a personal project and is not affiliated with SocialLite, Instagram or TikTok.
