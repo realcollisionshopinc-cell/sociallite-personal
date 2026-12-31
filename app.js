@@ -5,6 +5,7 @@ const MIN = 60000;
 const PASSAGE = 'I am choosing to loosen my limits right now, and I have thought about whether I will be glad I did this tomorrow.';
 const UNLOCK_WAIT = 60;
 const PAUSE = 5;
+const FOREVER = 100 * 365 * 24 * 60 * MIN;
 
 const phone = /iPhone|iPad|iPod|Android|Mobi/i.test(navigator.userAgent);
 const APPS = {
@@ -160,17 +161,18 @@ function endSession() {
 
 function startSession(app, intent) {
   const now = Date.now();
-  const minutes = settings.len === 'custom' ? settings.customMin : Number(settings.len);
-  let end = now + minutes * MIN;
-  let total = minutes * MIN;
+  let forever = settings.len === 'forever';
+  let total = forever ? FOREVER : (settings.len === 'custom' ? settings.customMin : Number(settings.len)) * MIN;
+  let end = now + total;
   if (session) {
-    ({ end, total } = session);
+    ({ total, forever } = session);
+    end = forever ? now + FOREVER : session.end;
     intent ||= session.intent;
     creditSession();
     session = null;
   }
   end = Math.min(end, now + limitLeft(app), now + untilDowntime());
-  session = { app, start: now, end, total, intent };
+  session = { app, start: now, end, total, intent, forever };
   save('session', session);
   if (intent) {
     const saved = load('reasons', {});
@@ -184,6 +186,7 @@ function siteUrl(link) {
   const set = { gray: settings.calm };
   for (const key of ['dmsOnly', 'pill', 'remind', 'strict']) set[key] = settings[key];
   for (const key of Object.keys(DEFAULTS)) if (/^(ig|tt)[A-Z]/.test(key)) set[key] = settings[key];
+  if (session.forever) set.pill = false;
   const payload = { v: 1, set, downtime: downtimeWindow(), session: { start: session.start, end: session.end } };
   return safariUrl(`${link.url}#sl=${encodeURIComponent(JSON.stringify(payload))}`);
 }
@@ -302,7 +305,8 @@ function renderHome() {
   }
   $('active').hidden = !session;
   if (session) {
-    $('active-label').textContent = `${APPS[session.app].name} time left`;
+    $('active-label').textContent = `${APPS[session.app].name} time ${session.forever ? 'so far' : 'left'}`;
+    $('active-track').hidden = Boolean(session.forever);
     $('active-intent').textContent = session.intent ? `You came for: ${session.intent}` : '';
   }
   $('picker').hidden = Boolean(session || locked);
@@ -420,7 +424,7 @@ function tick() {
   }
   if (session) {
     const left = session.end - Date.now();
-    $('active-count').textContent = clock(left);
+    $('active-count').textContent = clock(session.forever ? elapsed() : left);
     $('active-bar').style.transform = `scaleX(${Math.min(1, left / session.total)})`;
   }
 }

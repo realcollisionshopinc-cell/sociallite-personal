@@ -83,6 +83,7 @@ On Instagram, search lives on the Explore page on phones. That tab stays so you 
 ## Good to know
 
 - **Settings reach the scripts when you launch.** After changing a setting, open the site from the launcher once.
+- **Forever sessions have no countdown.** They run until you tap **I'm done**, so tap it when you finish or your stats keep counting. Downtime and daily limits still end them.
 - **Usage is an estimate.** It counts from launch until you tap **I'm done** or the timer ends.
 - **TikTok's phone site is limited.** If chats do not open in the inbox, tap the page menu in the address bar and choose **Request Desktop Website**.
 - **Sites change.** If something you hid comes back, Instagram or TikTok changed its page and the script needs an update.

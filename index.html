@@ -35,7 +35,7 @@
     <section id="active" class="panel active" hidden>
       <p id="active-label" class="muted"></p>
       <p id="active-count" class="big" role="timer"></p>
-      <div class="bar"><span id="active-bar"></span></div>
+      <div id="active-track" class="bar"><span id="active-bar"></span></div>
       <p id="active-intent" class="muted"></p>
       <button id="finish" class="btn" type="button">I'm done</button>
     </section>
@@ -47,6 +47,7 @@
         <label><input type="radio" name="len" value="10"><span>10 min</span></label>
         <label><input type="radio" name="len" value="15"><span>15 min</span></label>
         <label><input type="radio" name="len" value="custom"><span>Custom</span></label>
+        <label><input type="radio" name="len" value="forever"><span>Forever</span></label>
       </div>
       <label id="custom-row" class="row" hidden>
         <span>Custom minutes</span>
